@@ -11,8 +11,11 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 
+import models.InvalidStrategyInputException;
 import models.Model;
 import models.Strategy;
+import models.StrategyFactory;
+import models.StrategyPlan;
 import utils.ChartPlot;
 import utils.ChartPlotCalculatorUtil;
 import views.GUIView;
@@ -336,75 +339,31 @@ public class GUIController implements Controller, Features {
                                      String tStartDateText, String tEndDateText,
                                      String tFrequencyCountText, List<String> stockNames,
                                      List<String> weights) {
-    Date startDate;
-    Date endDate;
-    int frequency;
-
-    double commissionDouble;
-    double amount;
-
-    List<Double> weightsList = new ArrayList<>();
-
-    DateFormat format = new SimpleDateFormat("yyyy-MM-dd");
-    format.setLenient(false);
+    StrategyPlan plan;
     try {
-      startDate = format.parse(tStartDateText);
-    } catch (ParseException e) {
-      guiView.showWrongDateInputPopup();
-      return false;
-    }
-
-    if (tEndDateText.equals("")) {
-      endDate = null;
-    } else {
-      try {
-        endDate = format.parse(tEndDateText);
-      } catch (ParseException e) {
-        guiView.showWrongDateInputPopup();
-        return false;
+      plan = StrategyFactory.create(strategyType, strategyName, amountText, commission,
+              tStartDateText, tEndDateText, tFrequencyCountText, weights);
+    } catch (InvalidStrategyInputException e) {
+      switch (e.field()) {
+        case COMMISSION:
+          guiView.showIncorrectCommissionPopup();
+          break;
+        case AMOUNT:
+          guiView.showIncorrectAmountPopup();
+          break;
+        case FREQUENCY:
+          guiView.showIncorrectFrequencyPopup();
+          break;
+        case WEIGHT:
+          guiView.showIncorrectWeightPopup();
+          break;
+        default: // START_DATE, END_DATE, TYPE
+          guiView.showWrongDateInputPopup();
       }
-    }
-
-    try {
-      commissionDouble = Double.parseDouble(commission);
-    } catch (NumberFormatException e) {
-      guiView.showIncorrectCommissionPopup();
       return false;
     }
-
-    try {
-      amount = Double.parseDouble(amountText);
-    } catch (NumberFormatException e) {
-      guiView.showIncorrectAmountPopup();
-      return false;
-    }
-
-    try {
-      frequency = Integer.parseInt(tFrequencyCountText);
-    } catch (NumberFormatException e) {
-      guiView.showIncorrectFrequencyPopup();
-      return false;
-    }
-
-    for (String weight : weights) {
-      try {
-        double weightDouble = Double.parseDouble(weight);
-        weightsList.add(weightDouble);
-      } catch (NumberFormatException e) {
-        guiView.showIncorrectWeightPopup();
-        return false;
-      }
-    }
-
-    double totalWeight = 0;
-    for (double weight : weightsList) {
-      totalWeight += weight;
-    }
-
-    if (Math.abs(totalWeight - 100) > 0.02) {
-      guiView.showIncorrectWeightPopup();
-      return false;
-    }
+    Date endDate = plan.endDate();
+    List<Double> weightsList = plan.weights();
 
     int portfolioId = 0;
     try {
@@ -416,8 +375,8 @@ public class GUIController implements Controller, Features {
 
     int strategyId = 0;
     try {
-      strategyId = model.addStrategy(strategyName, portfolioId, startDate,
-              endDate, amount, commissionDouble, frequency);
+      strategyId = model.addStrategy(plan.name(), portfolioId, plan.startDate(),
+              endDate, plan.amount(), plan.commission(), plan.frequency());
     } catch (SQLException e) {
       guiView.showMessageDialog(e.getMessage());
       return false;
