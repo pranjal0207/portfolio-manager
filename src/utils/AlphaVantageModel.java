@@ -18,7 +18,12 @@ public class AlphaVantageModel implements StockDataAPIModel {
    * Public constructor to initialize the alpha vantage model.
    */
   public AlphaVantageModel() {
-    httpRequestModel = new HttpRequestModelImpl();
+    this(new HttpRequestModelImpl());
+  }
+
+  /** Lets tests supply canned HTTP responses instead of calling the network. */
+  public AlphaVantageModel(HttpRequestModel httpRequestModel) {
+    this.httpRequestModel = httpRequestModel;
   }
 
   @Override

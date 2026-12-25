@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 import utils.AlphaVantageModel;
+import utils.StockDataAPIModel;
 import utils.ChartPlot;
 import utils.ChartPlotCalculatorUtil;
 import utils.DBHandler;
@@ -18,9 +19,16 @@ import utils.DateRangeCalculatorUtil;
 public class Model {
   DBHandler handler;
   private User user;
+  private final StockDataAPIModel api;
 
   public Model(String userName, String password) throws SQLException {
+    this(userName, password, new AlphaVantageModel());
+  }
+
+  /** Lets tests supply the price/stock-list source instead of the network. */
+  public Model(String userName, String password, StockDataAPIModel api) throws SQLException {
     handler = new DBHandler(userName, password);
+    this.api = api;
   }
 
   public boolean loginUser(String userName, String password) throws SQLException {
@@ -55,7 +63,7 @@ public class Model {
   }
 
   public void getAllStocksFromAPI() throws SQLException {
-    List<StockModel> stocks = new AlphaVantageModel().getSupportedStocks();
+    List<StockModel> stocks = api.getSupportedStocks();
     handler.insertStocks(stocks);
   }
 
@@ -82,7 +90,7 @@ public class Model {
   }
 
   private void getAllStockDataFromAPI(String tickerName) throws SQLException {
-    List<StockDataModel> data = new AlphaVantageModel().getTimeSeriesDataForAStock(tickerName);
+    List<StockDataModel> data = api.getTimeSeriesDataForAStock(tickerName);
     handler.insertStockData(tickerName, data);
   }
 
