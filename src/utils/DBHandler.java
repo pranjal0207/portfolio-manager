@@ -3,7 +3,6 @@ package utils;
 import java.sql.CallableStatement;
 import java.sql.Connection;
 import java.sql.Date;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.text.DateFormat;
@@ -22,10 +21,7 @@ public class DBHandler {
   private Connection connection;
 
   public DBHandler(String userName, String password) throws SQLException {
-    Connection connection = null;
-      connection = DriverManager.getConnection("jdbc:mysql://localhost:3306/portfolio_manager",
-              userName, password);
-    this.connection = connection;
+    this.connection = ConnectionHolder.getInstance().get(userName, password);
   }
 
   public User loginUser(String userName, String password) throws SQLException {
