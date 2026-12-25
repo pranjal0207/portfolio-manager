@@ -95,12 +95,28 @@ public class CsvAndHttpTest {
       if (url.contains("TIME_SERIES_DAILY")) { seen[0] = url; return PRICES; }
       seen[1] = url; return LISTING;
     };
-    AlphaVantageModel api = new AlphaVantageModel(http);
+    AlphaVantageModel api = new AlphaVantageModel(http, "test-key");
     assertEquals(2, api.getTimeSeriesDataForAStock("AAPL").size());
     assertEquals(2, api.getSupportedStocks().size());
     assertTrue(seen[0].startsWith("https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&outputsize=full&symbol=AAPL&apikey="));
+    assertTrue(seen[0].contains("&apikey=test-key"));
     assertTrue(seen[0].endsWith("&datatype=csv"));
     assertTrue(seen[1].startsWith("https://www.alphavantage.co/query?function=LISTING_STATUS&apikey="));
+  }
+
+  @Test public void aMissingKeyFailsWithAClearMessageAndNeverCallsTheNetwork() {
+    int[] calls = {0};
+    HttpRequestModel http = url -> { calls[0]++; return PRICES; };
+    for (String missing : new String[] {null, "", "  "}) {
+      AlphaVantageModel api = new AlphaVantageModel(http, missing);
+      try {
+        api.getSupportedStocks();
+        fail("expected IllegalStateException for key '" + missing + "'");
+      } catch (IllegalStateException e) {
+        assertTrue(e.getMessage().contains(AlphaVantageModel.API_KEY_ENV));
+      }
+    }
+    assertEquals(0, calls[0]);
   }
 
   @Test public void defaultConstructorStillBuilds() {
