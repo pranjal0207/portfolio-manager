@@ -27,7 +27,7 @@ Please keep a note of your user id(shown in parentheses). You can use it later t
       2) Enter the amount you would like to invest and commission for each transaction(default 0).
 
       3) Enter the start date. Choose date by clicking on the date picker option from ... button.
-         Specify an end date or keep it blank for a never ending strategy.
+         Specify an end date, or leave it blank to invest up to today.
 
       4) Specify the frequency of investment by inputting after how many days should a new investment be made.
 

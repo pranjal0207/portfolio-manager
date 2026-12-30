@@ -8,12 +8,12 @@ CREATE FUNCTION quantity_stock_till_date(
     pid_in INT,
     stock_ticker_in VARCHAR(20)
 )
-RETURNS DOUBLE deterministic reads sql data
+RETURNS DECIMAL(24,10) deterministic reads sql data
 BEGIN
     DECLARE done INT DEFAULT 0;
     
-	DECLARE quant DOUBLE DEFAULT 0;
-    DECLARE trans_quant DOUBLE;
+	DECLARE quant DECIMAL(24,10) DEFAULT 0;
+    DECLARE trans_quant DECIMAL(24,10);
     DECLARE trans_type VARCHAR(20);
     
     DECLARE cur CURSOR FOR 
@@ -56,9 +56,9 @@ CREATE FUNCTION quantity_stock_price_date(
 	date_in DATE,
     stock_ticker_in VARCHAR(20)
 )
-RETURNS DOUBLE deterministic reads sql data
+RETURNS DECIMAL(18,6) deterministic reads sql data
 BEGIN
-	DECLARE value DOUBLE;
+	DECLARE value DECIMAL(18,6);
 
 	SELECT close into value
     FROM stock_data
@@ -78,15 +78,15 @@ CREATE FUNCTION money_invested_till_date(
     pid_in INT,
     stock_ticker_in VARCHAR(20)
 )
-RETURNS DOUBLE deterministic reads sql data
+RETURNS DECIMAL(30,10) deterministic reads sql data
 BEGIN
 	DECLARE done INT DEFAULT 0;
-    DECLARE total_value DOUBLE DEFAULT 0;
+    DECLARE total_value DECIMAL(30,10) DEFAULT 0;
     
-    DECLARE trans_quant DOUBLE;
+    DECLARE trans_quant DECIMAL(24,10);
     DECLARE trans_type VARCHAR(20);
-	DECLARE amount DOUBLE;
-	DECLARE com DOUBLE;
+	DECLARE amount DECIMAL(18,6);
+	DECLARE com DECIMAL(18,6);
     
     DECLARE cur CURSOR FOR 
 		SELECT quantity, transaction_type, price, commission
@@ -127,20 +127,21 @@ CREATE FUNCTION stock_avg_till_date(
 	stock VARCHAR(20),
     date_in DATE 
 )
-RETURNS DOUBLE deterministic reads sql data
+RETURNS DECIMAL(24,10) deterministic reads sql data
 BEGIN
+	-- moving average: a sell removes cost in proportion to the shares sold, so the average does not move
 	DECLARE done INT DEFAULT 0;
-	DECLARE avg_price DOUBLE DEFAULT 0;
-	DECLARE total DOUBLE DEFAULT 0;
-	DECLARE quant_t DOUBLE DEFAULT 0;
+	DECLARE total DECIMAL(30,10) DEFAULT 0;
+	DECLARE quant_t DECIMAL(24,10) DEFAULT 0;
 	DECLARE type VARCHAR(5);
-	DECLARE pricein DOUBLE;
-	DECLARE quant DOUBLE;
+	DECLARE pricein DECIMAL(18,6);
+	DECLARE quant DECIMAL(24,10);
     
     DECLARE cur CURSOR FOR
 		SELECT price, transaction_type, quantity
         FROM transaction
-        WHERE pid = pidin AND stock_ticker = stock AND transaction_date <= date_in;
+        WHERE pid = pidin AND stock_ticker = stock AND transaction_date <= date_in
+        ORDER BY transaction_date, transaction_type; -- a day's buys come before its sells
         
 	DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = 1;
     
@@ -159,14 +160,12 @@ BEGIN
         END IF;
         
         IF type = "SELL" THEN
-			SET total = total - (pricein * quant);
+			SET total = IF(quant_t = quant, 0, total * (quant_t - quant) / quant_t);
             SET quant_t = quant_t - quant;
         END IF;
         
 	END LOOP getAvgPrice;
     
-    SET avg_price = total / quant_t;
-    
-    return avg_price;
+    RETURN IF(quant_t = 0, 0, total / quant_t);
 END //
 DELIMITER ;

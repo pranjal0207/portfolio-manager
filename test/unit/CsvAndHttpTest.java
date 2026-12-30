@@ -41,6 +41,11 @@ public class CsvAndHttpTest {
     assertEquals(2000, d.get(1).getQuantity());
   }
 
+  @Test public void volumesBeyondTheIntRangeAreRead() {
+    assertEquals(3_000_000_000L,
+            parser.toListOfStockDataModel("h\r\n2021-03-05,1,2,3,4,3000000000", "X").get(0).getQuantity());
+  }
+
   @Test public void headerOnlyGivesAnEmptyList() {
     assertTrue(parser.toListOfStockDataModel("timestamp,open,high,low,close,volume", "X").isEmpty());
   }
@@ -51,7 +56,7 @@ public class CsvAndHttpTest {
   }
 
   @Test(expected = NumberFormatException.class)
-  public void aBadPriceNumberIsNotCaughtAndEscapes() { // characterises existing behaviour
+  public void aBadPriceNumberThrowsAndModelTurnsItIntoASqlException() {
     parser.toListOfStockDataModel("h\r\n2021-03-05,x,2,3,4,5", "X");
   }
 

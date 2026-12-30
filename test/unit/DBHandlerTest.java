@@ -37,21 +37,35 @@ public class DBHandlerTest {
   @After public void tearDown() { ConnectionHolder.getInstance().reset(); }
 
   @Test public void loginReturnsTheUserWhenARowComesBack() throws SQLException {
-    fake.on("login_user", row("id", 7));
+    fake.on("login_user", FakeJdbc.account(7));
     User u = db.loginUser("ann", "pw");
     assertEquals("ann", u.getUserName());
     assertEquals(7, u.getUserId());
-    assertEquals(Collections.singletonList("login_user(ann, pw)"), fake.calls);
+    assertEquals(Collections.singletonList("login_user(ann)"), fake.calls);
     assertEquals("result set was closed", 1, fake.closedResultSets);
   }
 
-  @Test public void loginReturnsNullWhenNoRow() throws SQLException {
-    assertNull(db.loginUser("ann", "bad"));
+  @Test public void loginRefusesAnUnknownUserAWrongPasswordAndAStoredPlainPassword() {
+    assertRefused("pw");
+    fake.on("login_user", FakeJdbc.account(7));
+    assertRefused("PW");
+    fake.on("login_user", row("id", 7, "password", "pw"));
+    assertRefused("pw");
+  }
+
+  private void assertRefused(String password) {
+    try {
+      db.loginUser("ann", password);
+      fail("expected Invalid credentials");
+    } catch (SQLException e) {
+      assertEquals("Invalid credentials", e.getMessage());
+    }
   }
 
   @Test public void signUpReturnsTheNewUser() throws SQLException {
     fake.on("insert_new_user", row("id", 9));
     assertEquals(9, db.signUpUser("bob", "pw").getUserId());
+    assertTrue(fake.calls.get(0), fake.calls.get(0).startsWith("insert_new_user(bob, pbkdf2:600000:"));
   }
 
   @Test public void signUpWithoutARowReturnsNull() throws SQLException {
@@ -146,12 +160,11 @@ public class DBHandlerTest {
     assertEquals(Collections.singletonList(Arrays.asList("AAPL", "Apple", "5.0", "100.0", "2021-03-05")), c);
   }
 
-  @Test public void portfolioValueAndCostBasisAreReadWithGetIntSoCentsAreTruncated() throws SQLException {
-    // Characterisation of existing behaviour (see the case study): the SQL value 1234.56 arrives as 1234.
+  @Test public void portfolioValueAndCostBasisKeepTheirCents() throws SQLException {
     fake.on("get_portfolio_value_on_a_date", row("value", 1234.56));
     fake.on("get_portfolio_cost_basis", row("cost_basis", 99.99));
-    assertEquals(1234.0, db.getPortfolioValueByDate(1, "G", D), 0);
-    assertEquals(99.0, db.getCostBasis(1, "G", D), 0);
+    assertEquals(1234.56, db.getPortfolioValueByDate(1, "G", D), 0);
+    assertEquals(99.99, db.getCostBasis(1, "G", D), 0);
   }
 
   @Test public void valueAndCostBasisAreZeroWithNoRows() throws SQLException {
@@ -177,10 +190,12 @@ public class DBHandlerTest {
   }
 
   @Test public void profileDetailsAndUpdate() throws SQLException {
-    fake.on("get_profile_details", row("nick_name", "Annie", "phone_number", "555", "password", "pw"));
-    assertArrayEquals(new String[]{"Annie", "555", "pw"}, db.getProfileDetails(1));
+    fake.on("get_profile_details", row("nick_name", "Annie", "phone_number", "555"));
+    assertArrayEquals(new String[]{"Annie", "555"}, db.getProfileDetails(1));
     db.updateProfile(1, "A", "1", "p");
-    assertEquals("update_profile_details(1, A, 1, p)", fake.calls.get(1));
+    assertTrue(fake.calls.get(1), fake.calls.get(1).startsWith("update_profile_details(1, A, 1, pbkdf2:"));
+    db.updateProfile(1, "A", "1", "");
+    assertEquals("update_profile_details(1, A, 1, null)", fake.calls.get(2));
   }
 
   @Test public void brokersAndCommissions() throws SQLException {

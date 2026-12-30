@@ -56,12 +56,17 @@ public class ModelTest {
   @After public void tearDown() { ConnectionHolder.getInstance().reset(); }
 
   private void login() throws SQLException {
-    fake.on("login_user", row("id", 1));
+    fake.on("login_user", FakeJdbc.account(1));
     assertTrue(model.loginUser("ann", "pw"));
   }
 
   @Test public void loginSetsTheUserAndFailedLoginClearsIt() throws SQLException {
-    assertFalse(model.loginUser("ann", "bad"));
+    try {
+      model.loginUser("ann", "bad");
+      fail("expected Invalid credentials");
+    } catch (SQLException expected) {
+      assertEquals("Invalid credentials", expected.getMessage());
+    }
     assertNull(model.getUser());
     login();
     assertEquals(1, model.getUser().getUserId());
@@ -116,9 +121,46 @@ public class ModelTest {
     model.fetchStockData("AAPL", day("2021-03-05"));            // no max date at all
     assertEquals(Collections.singletonList("prices:AAPL"), apiCalls);
     fake.on("get_max_available_stock_data_date", row("date", Date.valueOf("2021-03-01")));
-    model.fetchStockData("AAPL", day("2021-03-05"));            // cache older than requested
+    model.fetchStockData("MSFT", day("2021-03-05"));            // cache older than requested
     assertEquals(2, apiCalls.size());
     assertEquals(2, fake.callsTo("insert_new_stock_data").size());
+  }
+
+  @Test public void aTickerIsDownloadedOnceADayHoweverOftenAClosedDayAsks() throws SQLException {
+    fake.on("get_max_available_stock_data_date", row("date", Date.valueOf("2021-03-05")));
+    model.fetchStockData("AAPL", day("2021-03-06"));
+    model.fetchStockData("AAPL", day("2021-03-06"));
+    model.fetchStockData("AAPL", day("2021-03-07"));
+    assertEquals(Collections.singletonList("prices:AAPL"), apiCalls);
+  }
+
+  @Test public void anApiOrParserFailureArrivesAsASqlExceptionAndIsRetried() throws SQLException {
+    final int[] asked = {0};
+    Model broken = new Model("root", "pw", new StockDataAPIModel() {
+      @Override public List<StockDataModel> getTimeSeriesDataForAStock(String t) {
+        asked[0]++;
+        throw new NumberFormatException("bad row");
+      }
+
+      @Override public List<StockModel> getSupportedStocks() {
+        throw new IllegalStateException("no key");
+      }
+    });
+    for (int i = 0; i < 2; i++) {
+      try {
+        broken.fetchStockData("AAPL", day("2021-03-05"));
+        fail();
+      } catch (SQLException e) {
+        assertEquals("Could not get market data: bad row", e.getMessage());
+      }
+    }
+    assertEquals(2, asked[0]);
+    try {
+      broken.getAllStocksFromAPI();
+      fail();
+    } catch (SQLException e) {
+      assertEquals("Could not get market data: no key", e.getMessage());
+    }
   }
 
   @Test public void missingPriceMeansDoesPriceExistIsFalse() throws SQLException {
@@ -141,7 +183,7 @@ public class ModelTest {
   }
 
   @Test public void profileBrokerAndCompositionPassThrough() throws SQLException {
-    fake.on("get_profile_details", row("nick_name", "n", "phone_number", "p", "password", "w"));
+    fake.on("get_profile_details", row("nick_name", "n", "phone_number", "p"));
     fake.on("get_all_brokers", row("broker_name", "Fidelity"));
     fake.on("get_brokers_for_user", row("broker_name", "Fidelity", "commission", 2.0));
     fake.on("get_portfolio_value_on_a_date", row("value", 500));

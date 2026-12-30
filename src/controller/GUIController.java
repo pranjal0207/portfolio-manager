@@ -398,6 +398,7 @@ public class GUIController implements Controller, Features {
     } catch (SQLException e) {
       guiView.clearAddStrategyProcessing();
       guiView.showMessageDialog(e.getMessage());
+      return false;
     }
     guiView.clearAddStrategyProcessing();
     return true;

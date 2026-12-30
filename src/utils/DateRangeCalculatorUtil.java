@@ -5,13 +5,13 @@ import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjuster;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Util class to get the date range for gicn dates.
@@ -25,8 +25,8 @@ public class DateRangeCalculatorUtil {
    * @return DateRange object with start and end date.
    */
   public static DateRange getDateRange(Date startDate, Date endDate) {
-    LocalDate startDateLocal = startDate.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-    LocalDate endDateLocal = endDate.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+    LocalDate startDateLocal = toLocalDate(startDate);
+    LocalDate endDateLocal = toLocalDate(endDate);
 
     long totalYears = getTotalYears(startDateLocal, endDateLocal);
     if (totalYears >= 5 && totalYears <= 30) {
@@ -105,6 +105,18 @@ public class DateRangeCalculatorUtil {
     return new DateRange(filterNonWorkingDays(dates), DateRangeType.DAILY);
   }
 
+  /*
+   * Day <-> instant in the JVM's zone, through the same legacy calendar that SimpleDateFormat and JDBC
+   * use. java.time disagrees with it for some zones before 1906, which moves a date by a day.
+   */
+  public static LocalDate toLocalDate(Date date) {
+    return new java.sql.Date(date.getTime()).toLocalDate();
+  }
+
+  public static Date toDate(LocalDate date) {
+    return new Date(java.sql.Date.valueOf(date).getTime());
+  }
+
   private static List<Date> filterNonWorkingDays(List<LocalDate> dates) {
     List<Date> filteredDates = new ArrayList<>();
     for (LocalDate date : dates) {
@@ -112,7 +124,7 @@ public class DateRangeCalculatorUtil {
               || date.getDayOfWeek().equals(DayOfWeek.SUNDAY)) {
         date = date.with(TemporalAdjusters.previous(DayOfWeek.FRIDAY));
       }
-      filteredDates.add(Date.from(date.atStartOfDay(ZoneId.of("America/New_York")).toInstant()));
+      filteredDates.add(toDate(date));
     }
     return filteredDates;
   }
@@ -184,8 +196,9 @@ public class DateRangeCalculatorUtil {
    * @return the new date in string format only.
    */
   public static String dateConverter(String date, String dateFormatFrom, String dateFormatTo) {
-    DateFormat inputFormat = new SimpleDateFormat(dateFormatFrom);
-    DateFormat outputFormat = new SimpleDateFormat(dateFormatTo);
+    // Locale.US: the date pickers hand over Date.toString(), which is English on every machine
+    DateFormat inputFormat = new SimpleDateFormat(dateFormatFrom, Locale.US);
+    DateFormat outputFormat = new SimpleDateFormat(dateFormatTo, Locale.US);
     try {
       Date newDate = inputFormat.parse(date);
       return outputFormat.format(newDate);

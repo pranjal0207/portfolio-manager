@@ -50,7 +50,7 @@ public class GUIControllerTest {
   @After public void tearDown() { ConnectionHolder.getInstance().reset(); }
 
   private void login() {
-    fake.on("login_user", row("id", 1));
+    fake.on("login_user", FakeJdbc.account(1));
     fake.on("get_all_portfolios", row("pname", "G"));
     c.login("ann", "pw");
     rv.events.clear();
@@ -90,16 +90,16 @@ public class GUIControllerTest {
   // --- login / signup / logout ---
 
   @Test public void successfulLoginOpensTheMainMenu() {
-    fake.on("login_user", row("id", 1));
+    fake.on("login_user", FakeJdbc.account(1));
     fake.on("get_all_portfolios", row("pname", "G"));
     c.login("ann", "pw");
     assertTrue(rv.events.contains("openMainMenuLayout(ann, 1, [G])"));
     assertTrue(rv.saw("clearLoginPageInputs"));
   }
 
-  @Test public void unknownUserGetsThePrompt() {
+  @Test public void wrongCredentialsAreReportedAndDoNotLogIn() {
     c.login("ann", "bad");
-    assertTrue(rv.saw("showNoUserFoundPrompt"));
+    assertTrue(rv.events.contains("showMessageDialog(Invalid credentials)"));
     assertFalse(rv.saw("openMainMenuLayout"));
   }
 
@@ -107,8 +107,8 @@ public class GUIControllerTest {
     fake.failOn("login_user", "bad query");
     c.login("a", "b");
     assertEquals("showMessageDialog(bad query)", rv.last());
-    fake.on("login_user", row("id", 1)).failOn("get_all_portfolios", "no portfolios");
-    c.login("a", "b");
+    fake.on("login_user", FakeJdbc.account(1)).failOn("get_all_portfolios", "no portfolios");
+    c.login("a", "pw");
     assertEquals("showMessageDialog(no portfolios)", rv.last());
     assertFalse(rv.saw("clearLoginPageInputs"));
   }
@@ -364,14 +364,13 @@ public class GUIControllerTest {
     assertFalse(rv.saw("showAddStrategySuccessPopup"));
   }
 
-  @Test public void aFailedRunIsShownButTheSaveStillReportsSuccessAsBefore() {
-    // Characterises existing behaviour: runStrategy failure shows a message, then returns true.
+  @Test public void aFailedRunIsShownAndDoesNotReportSuccess() {
     strategyFixtures();
     fake.failOn("run_strategy", "run failed");
     saveStrategy("Dollar Cost Averaging", "1", "1", "2021-01-04", "2021-02-01", "7",
             Arrays.asList("AAPL"), Arrays.asList("100"));
     assertTrue(rv.events.contains("showMessageDialog(run failed)"));
-    assertTrue(rv.saw("showAddStrategySuccessPopup"));
+    assertFalse(rv.saw("showAddStrategySuccessPopup"));
   }
 
   // --- creating a flexible portfolio ---
@@ -511,11 +510,11 @@ public class GUIControllerTest {
   @Test public void analyzeStocksAndProfile() {
     login();
     fake.on("get_all_stocks", row("stock_ticker", "AAPL"));
-    fake.on("get_profile_details", row("nick_name", "n", "phone_number", "p", "password", "w"));
+    fake.on("get_profile_details", row("nick_name", "n", "phone_number", "p"));
     c.analyzeStocks();
     assertEquals("showAnalyzeStocks([AAPL])", rv.last());
     c.requestUpdateProfile();
-    assertEquals("requestUpdateProfile([n, p, w])", rv.last().replace("[[", "[").replace("]]", "]"));
+    assertEquals("requestUpdateProfile([n, p])", rv.last().replace("[[", "[").replace("]]", "]"));
     c.updateProfile("n", "p", "w");
     assertEquals("showMessageDialog(Update Profile Success)", rv.last());
     fake.failOn("get_all_stocks", "s").failOn("get_profile_details", "pd").failOn("update_profile_details", "up");

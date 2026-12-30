@@ -22,10 +22,10 @@ public class ProfilePanel extends JPanel {
     initializeViews();
   }
 
-  protected void setProfile(String nickName, String phoneNumber, String password) {
+  protected void setProfile(String nickName, String phoneNumber) {
     tNickName.setText(nickName);
     tPhoneNumber.setText(phoneNumber);
-    tPassword.setText(password);
+    tPassword.setText("");
   }
 
   private void initializeViews() {
@@ -35,12 +35,13 @@ public class ProfilePanel extends JPanel {
     lPhoneNumber = new JLabel("Phone Number", JLabel.CENTER);
     lPhoneNumber.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-    lPassword = new JLabel("Password", JLabel.CENTER);
+    lPassword = new JLabel("New password", JLabel.CENTER);
     lPassword.setAlignmentX(Component.CENTER_ALIGNMENT);
 
     tNickName = new JTextField(20);
     tPhoneNumber = new JTextField(20);
     tPassword = new JTextField(20);
+    tPassword.setToolTipText("Leave blank to keep the current password");
 
     bSave = new JButton("Save");
     bBack = new JButton("Back");

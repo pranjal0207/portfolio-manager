@@ -32,7 +32,7 @@ public class CustomCSVParserModelImpl implements CustomCSVParserModel {
         double highestPrice = Double.parseDouble(csvParts[2]);
         double lowestPrice = Double.parseDouble(csvParts[3]);
         double closingPrice = Double.parseDouble(csvParts[4]);
-        long volume = Integer.parseInt(csvParts[5]);
+        long volume = Long.parseLong(csvParts[5]);
         dataModel = new
                 StockDataModelImpl(tickerName, date, openPrice, highestPrice, lowestPrice, closingPrice, volume);
         stockData.add(dataModel);

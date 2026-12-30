@@ -6,19 +6,19 @@ DELIMITER //
 CREATE PROCEDURE run_strategy_date(
 	strat_id INT,
     date_in DATE,
-    amount DOUBLE,
-    comm DOUBLE,
+    amount DECIMAL(18,6),
+    comm DECIMAL(18,6),
     pidin INT
 ) 
 BEGIN
 	DECLARE done INT DEFAULT 0;
 	DECLARE stock VARCHAR(20);
-    DECLARE weight DOUBLE;
-    DECLARE price DOUBLE;
-    DECLARE ind_amount DOUBLE;
+    DECLARE weight DECIMAL(9,6);
+    DECLARE price DECIMAL(18,6);
+    DECLARE ind_amount DECIMAL(24,10);
     DECLARE temp_d DATE;
-    DECLARE count_t INT DEFAULT 0;
-    DECLARE stock_count DOUBLE;
+    DECLARE stock_count DECIMAL(24,10);
+    DECLARE msg VARCHAR(128);
     
 	DECLARE cur CURSOR FOR 
 		SELECT stock_ticker, weightage
@@ -32,37 +32,31 @@ BEGIN
     getStratElements : LOOP
         FETCH cur into stock, weight;
         
-		SET temp_d = date_in;
-        
 		IF done = 1 
 			THEN LEAVE getStratElements;
 		END IF;
         
         SET ind_amount = (weight / 100) * amount - comm;
         
-        helperLoop : LOOP
-			SELECT count(*) INTO count_t
+        IF NOT EXISTS (SELECT 1 FROM stock_data WHERE stock_ticker = stock) THEN
+			SET msg = CONCAT("No price data for ", stock, ". Please try again!");
+			SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = msg;
+        END IF;
+        
+        -- roll forward to the next close; with none published yet there is nothing to buy
+        SELECT MIN(date) INTO temp_d
+        FROM stock_data
+        WHERE stock_ticker = stock AND date >= date_in;
+        
+        IF temp_d IS NOT NULL THEN
+			SELECT close INTO price
 			FROM stock_data
 			WHERE stock_ticker = stock and date = temp_d;
             
-            IF (count_t > 0) 
-				THEN SELECT close INTO price
-				FROM stock_data
-				WHERE stock_ticker = stock and date = temp_d;
-                
-                SET stock_count = ind_amount / price;
-                
-                call insert_new_transaction(stock, pidin, "BUY", stock_count, price, temp_d, comm);
-                
-                
-                LEAVE helperLoop;
-                
-				
-            ELSE 
-				SET temp_d = DATE_ADD(temp_d, INTERVAL 1 day);
+			SET stock_count = ind_amount / price;
             
-            END IF;
-        END LOOP helperLoop;
+			call insert_new_transaction(stock, pidin, "BUY", stock_count, price, temp_d, comm);
+        END IF;
 
     END LOOP getStratElements;
 END //
@@ -80,9 +74,9 @@ BEGIN
 	DECLARE start_d DATE;
 	DECLARE end_d DATE;
     DECLARE temp_d DATE;
-    DECLARE freq DOUBLE;
-	DECLARE amountin DOUBLE;
-    DECLARE comm DOUBLE;
+    DECLARE freq INT;
+	DECLARE amountin DECIMAL(18,6);
+    DECLARE comm DECIMAL(18,6);
     DECLARE pidin INT;
     
     SELECT start_date, end_date, frequency, amount, commission, pid
@@ -92,7 +86,7 @@ BEGIN
     
     SET temp_d = start_d;
     
-    WHILE start_d <= end_d DO
+    WHILE start_d <= LEAST(end_d, CURDATE()) DO
 		call run_strategy_date(strat_id, temp_d, amountin, comm, pidin);
         
         SET start_d = DATE_ADD(start_d, INTERVAL freq day);
@@ -136,7 +130,7 @@ CREATE PROCEDURE update_profile_details(
 )
 BEGIN
 	UPDATE user
-    SET nick_name = nick_namein, phone_number = phone_numberin, password = passwordin
+    SET nick_name = nick_namein, phone_number = phone_numberin, password = COALESCE(passwordin, password)
     where id = userid;
 END //
 DELIMITER ;

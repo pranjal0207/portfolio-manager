@@ -3,6 +3,7 @@ package models;
 import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
@@ -28,14 +29,18 @@ public final class StrategyFactory {
     DateFormat format = new SimpleDateFormat("yyyy-MM-dd");
     format.setLenient(false);
     Date start = parseDate(format, startText, InvalidStrategyInputException.Field.START_DATE);
-    Date end = endText.equals("") ? null
-            : parseDate(format, endText, InvalidStrategyInputException.Field.END_DATE);
+    // a blank end date means "up to today": the schedule runs once, when it is saved
+    Date end = parseDate(format, endText.equals("") ? LocalDate.now().toString() : endText,
+            InvalidStrategyInputException.Field.END_DATE);
     double commission = parseDouble(commissionText, InvalidStrategyInputException.Field.COMMISSION);
     double amount = parseDouble(amountText, InvalidStrategyInputException.Field.AMOUNT);
     int frequency;
     try {
       frequency = Integer.parseInt(frequencyText);
     } catch (NumberFormatException e) {
+      throw new InvalidStrategyInputException(InvalidStrategyInputException.Field.FREQUENCY, frequencyText);
+    }
+    if (frequency <= 0) {
       throw new InvalidStrategyInputException(InvalidStrategyInputException.Field.FREQUENCY, frequencyText);
     }
     List<Double> weights = new ArrayList<>();

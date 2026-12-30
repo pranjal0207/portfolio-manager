@@ -422,7 +422,7 @@ public class HomeView extends JFrame implements GUIView {
 
   @Override
   public void requestUpdateProfile(String[] profileDetails) {
-    pProfilePanel.setProfile(profileDetails[0], profileDetails[1], profileDetails[2]);
+    pProfilePanel.setProfile(profileDetails[0], profileDetails[1]);
     switchLayoutHelper("Update Profile");
   }
 

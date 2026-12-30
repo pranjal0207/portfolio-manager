@@ -109,14 +109,14 @@ CREATE PROCEDURE insert_new_transaction(
 	stock_tickerin VARCHAR(20),
     pidin INT,
     transaction_typein VARCHAR(5),
-    quantityin DOUBLE,
-    price DOUBLE,
+    quantityin DECIMAL(24,10),
+    price DECIMAL(18,6),
     transaction_date DATE,
-    commission DOUBLE
+    commission DECIMAL(18,6)
 )
 BEGIN
 	DECLARE peidin INT;
-    DECLARE quant DOUBLE;
+    DECLARE quant DECIMAL(24,10);
 	DECLARE sys_Date DATE;
     
     DECLARE EXIT HANDLER FOR 3819
@@ -134,11 +134,16 @@ BEGIN
 
 	SELECT SYSDATE() into sys_Date;
     
-    IF (sys_Date <= transaction_date)
+    IF (sys_Date < transaction_date)
 		THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = "Stock cannot be bought/sold for a future date. Please try again!";
 	END IF;
     
     SELECT quantity_stock_till_date(transaction_date, pidin, stock_tickerin) into quant;
+    
+    -- a back-dated sell must also fit on every later date that has a row
+    SELECT LEAST(quant, COALESCE(MIN(quantity_stock_till_date(t.transaction_date, pidin, stock_tickerin)), quant)) into quant
+    FROM transaction t
+    WHERE t.pid = pidin AND t.stock_ticker = stock_tickerin AND t.transaction_date > transaction_date;
     
     IF (quantityin > quant AND transaction_typein = "SELL")
 		THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = "Quantity not available for selling. Please try again!";
@@ -159,9 +164,9 @@ CREATE PROCEDURE insert_new_strategy(
     pidin INT,
     start_date DATE,
     end_date DATE,
-    amount DOUBLE,
-    commission DOUBLE,
-    frequencyin DOUBLE
+    amount DECIMAL(18,6),
+    commission DECIMAL(18,6),
+    frequencyin INT
 )
 BEGIN
 	DECLARE EXIT HANDLER FOR 1452
@@ -193,7 +198,7 @@ BEGIN
         IF amount <= 0 
 			THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = "Amount is less than or equal to zero. Please try again!";
         END IF;
-        IF commission <= 0 
+        IF commission < 0 
 			THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = "Commission is less than or equal to zero. Please try again!";
         END IF;
         IF frequencyin <= 0 
@@ -221,7 +226,7 @@ DELIMITER //
 CREATE PROCEDURE insert_new_strategy_element(
 	sidin INT,
     stock_tickerin VARCHAR(20),
-    weightage DOUBLE
+    weightage DECIMAL(9,6)
 )
 BEGIN
 	DECLARE EXIT HANDLER FOR 1452
@@ -279,10 +284,10 @@ DELIMITER //
 CREATE PROCEDURE insert_new_stock_data(
 	stock_tickerin VARCHAR(20),
     datein DATE,
-	openin DOUBLE,
-	closein DOUBLE,
-	lowin DOUBLE,
-	highin DOUBLE,
+	openin DECIMAL(18,6),
+	closein DECIMAL(18,6),
+	lowin DECIMAL(18,6),
+	highin DECIMAL(18,6),
     volumein DOUBLE
 )
 BEGIN
