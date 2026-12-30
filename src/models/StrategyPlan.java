@@ -11,7 +11,7 @@ public interface StrategyPlan {
 
   Date startDate();
 
-  /** Null when the user left the end date blank. */
+  /** Today when the user left the end date blank. */
   Date endDate();
 
   double amount();

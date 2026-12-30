@@ -5,10 +5,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * TRANSLITERATION FROM READING, NOT THE REAL DATABASE. MySQL was not run. This class copies the
- * rules of the stored SQL as I read them (doubles, row order, comparison operators), so every
- * disagreement with the fold means "as the code reads", not "observed in MySQL".
- * Line numbers refer to files under db/.
+ * A transliteration, from reading, of the ORIGINAL stored SQL (commit e0c38db): doubles, row order,
+ * comparison operators. It is not the database and not the current SQL; MySqlDifferential checks the
+ * current procedures on a real server. Line numbers refer to db/ at that commit.
  */
 final class AsBuiltModel {
   static final class Row {
@@ -32,7 +31,7 @@ final class AsBuiltModel {
   /**
    * table_insertions_stored_procedures.sql:108-149 insert_new_transaction. Returns whether the row is accepted.
    * :137 rejects when SYSDATE() <= transaction_date, so a row dated today is rejected (assumes the DATE variable
-   * receives the date part of SYSDATE(), the usual MySQL conversion; this is the part I could not run).
+   * receives the date part of SYSDATE(); MySQL 8.0 does reject it).
    * :141-145 rejects a SELL when quantityin > quantity held up to ITS OWN date; later rows are never looked at.
    */
   boolean wouldAccept(Tx t, LocalDate today) {
@@ -49,8 +48,8 @@ final class AsBuiltModel {
 
   /**
    * table_functions.sql:123-171 stock_avg_till_date. total += price*qty for BUY, total -= price*qty for SELL (:156-164),
-   * commission ignored, then total / net quantity (:168). Returns null when net quantity is 0: in MySQL a DOUBLE
-   * division by zero gives NULL under default settings (MySQL semantics I could not run).
+   * commission ignored, then total / net quantity (:168). Returns null when net quantity is 0. MySQL 8.0 does not
+   * return NULL there: in its default strict mode the original function fails with "Division by 0".
    */
   Double avgTillDate(String ticker, LocalDate d) {
     double total = 0, q = 0;

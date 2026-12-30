@@ -2,11 +2,12 @@ package models;
 
 import java.sql.SQLException;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import utils.AlphaVantageModel;
 import utils.StockDataAPIModel;
@@ -20,6 +21,7 @@ public class Model {
   DBHandler handler;
   private User user;
   private final StockDataAPIModel api;
+  private final Map<String, LocalDate> downloadedOn = new HashMap<>();
 
   public Model(String userName, String password) throws SQLException {
     this(userName, password, new AlphaVantageModel());
@@ -63,7 +65,7 @@ public class Model {
   }
 
   public void getAllStocksFromAPI() throws SQLException {
-    List<StockModel> stocks = api.getSupportedStocks();
+    List<StockModel> stocks = fromApi(api::getSupportedStocks);
     handler.insertStocks(stocks);
   }
 
@@ -90,8 +92,25 @@ public class Model {
   }
 
   private void getAllStockDataFromAPI(String tickerName) throws SQLException {
-    List<StockDataModel> data = api.getTimeSeriesDataForAStock(tickerName);
+    // One full-history download per ticker per day, or every closed day asks for it again.
+    // shortcut: a close published later the same day is picked up after a restart.
+    if (LocalDate.now().equals(downloadedOn.get(tickerName))) {
+      return;
+    }
+    List<StockDataModel> data = fromApi(() -> api.getTimeSeriesDataForAStock(tickerName));
     handler.insertStockData(tickerName, data);
+    if (!data.isEmpty()) {
+      downloadedOn.put(tickerName, LocalDate.now());
+    }
+  }
+
+  /** The API and CSV parser throw unchecked; the controller only handles SQLException. */
+  private static <T> T fromApi(Supplier<T> call) throws SQLException {
+    try {
+      return call.get();
+    } catch (RuntimeException e) {
+      throw new SQLException("Could not get market data: " + e.getMessage(), e);
+    }
   }
 
 
@@ -158,9 +177,7 @@ public class Model {
       Date currentDate = date;
       int totalLookBack = 10;
       while (getPortfolioValueByDate(user.getUserId(), portfolioName, date) == 0 && totalLookBack != 0) {
-        LocalDate localDate = date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-        localDate = localDate.minusDays(1);
-        date = Date.from(localDate.atStartOfDay(ZoneId.of("America/New_York")).toInstant());
+        date = DateRangeCalculatorUtil.toDate(DateRangeCalculatorUtil.toLocalDate(date).minusDays(1));
         totalLookBack--;
       }
       if (totalLookBack == 0) {
@@ -210,9 +227,7 @@ public class Model {
       Date currentDate = date;
       int totalLookBack = 10;
       while (stockPricesMap.getOrDefault(date, 0.0) == 0 && totalLookBack != 0) {
-        LocalDate localDate = date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-        localDate = localDate.minusDays(1);
-        date = Date.from(localDate.atStartOfDay(ZoneId.of("America/New_York")).toInstant());
+        date = DateRangeCalculatorUtil.toDate(DateRangeCalculatorUtil.toLocalDate(date).minusDays(1));
         totalLookBack--;
       }
       if (totalLookBack == 0) {

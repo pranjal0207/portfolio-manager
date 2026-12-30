@@ -26,19 +26,23 @@ public class DBHandler {
 
   public User loginUser(String userName, String password) throws SQLException {
     User user = null;
-    String query = "{ call login_user(?,?) }";
-      ResultSet resultSet;
-      CallableStatement callableStatement = connection.prepareCall(query);
+    String query = "{ call login_user(?) }";
+    ResultSet resultSet;
+    CallableStatement callableStatement = connection.prepareCall(query);
 
-      callableStatement.setString(1, userName);
-      callableStatement.setString(2, password);
-      resultSet = callableStatement.executeQuery();
+    callableStatement.setString(1, userName);
+    resultSet = callableStatement.executeQuery();
 
-      while (resultSet.next()) {
+    while (resultSet.next()) {
+      if (PasswordHasher.matches(password, resultSet.getString("password"))) {
         user = new User(userName, resultSet.getInt("id"));
       }
-      resultSet.close();
-      return user;
+    }
+    resultSet.close();
+    if (user == null) {
+      throw new SQLException("Invalid credentials");
+    }
+    return user;
   }
 
   public User signUpUser(String userName, String password) throws SQLException {
@@ -48,7 +52,7 @@ public class DBHandler {
     CallableStatement callableStatement = connection.prepareCall(query);
 
     callableStatement.setString(1, userName);
-    callableStatement.setString(2, password);
+    callableStatement.setString(2, PasswordHasher.hash(password));
     resultSet = callableStatement.executeQuery();
 
     while (resultSet.next()) {
@@ -311,7 +315,7 @@ public class DBHandler {
     resultSet = callableStatement.executeQuery();
 
     while (resultSet.next()) {
-      valueOnADate = resultSet.getInt("value");
+      valueOnADate = resultSet.getDouble("value");
     }
     resultSet.close();
     return valueOnADate;
@@ -328,7 +332,7 @@ public class DBHandler {
     resultSet = callableStatement.executeQuery();
 
     while (resultSet.next()) {
-      valueOnADate = resultSet.getInt("cost_basis");
+      valueOnADate = resultSet.getDouble("cost_basis");
     }
     resultSet.close();
     return valueOnADate;
@@ -374,7 +378,7 @@ public class DBHandler {
   }
 
   public String[] getProfileDetails(int userId) throws SQLException {
-    String[] profileDetails = new String[3];
+    String[] profileDetails = new String[2];
     String query = "{ call get_profile_details(?) }";
     CallableStatement callableStatement = connection.prepareCall(query);
     ResultSet resultSet;
@@ -384,7 +388,6 @@ public class DBHandler {
     while (resultSet.next()) {
       profileDetails[0] = resultSet.getString("nick_name");
       profileDetails[1] = resultSet.getString("phone_number");
-      profileDetails[2] = resultSet.getString("password");
     }
     resultSet.close();
     return profileDetails;
@@ -397,7 +400,8 @@ public class DBHandler {
     callableStatement.setInt(1, userId);
     callableStatement.setString(2, nickName);
     callableStatement.setString(3, phoneNumber);
-    callableStatement.setString(4, password);
+    // a blank password field means "keep the current one"
+    callableStatement.setString(4, password.isEmpty() ? null : PasswordHasher.hash(password));
     resultSet = callableStatement.executeQuery();
     resultSet.close();
   }

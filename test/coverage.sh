@@ -9,11 +9,13 @@ CP="$TOOLS/junit-4.13.2.jar:$TOOLS/hamcrest-core-1.3.jar"
 JACOCO="java -jar $TOOLS/org.jacoco.cli-0.8.12-nodeps.jar"
 rm -rf out; mkdir -p out/all out/test out/scope
 javac -Xlint:-options -cp "$JDATEPICKER" -d out/all $(find src -name '*.java')
-javac -Xlint:-options -cp "out/all:$CP" -d out/test $(find test -name '*.java')
+javac -Xlint:-options -cp "out/all:$CP:$JDATEPICKER" -d out/test $(find test -name '*.java')
 
 CLASSES="unit.ConnectionHolderTest unit.StrategyFactoryTest unit.DBHandlerTest unit.ModelTest unit.GUIControllerTest unit.CsvAndHttpTest unit.ModelsAndUtilsTest unit.TextBasedViewImplTest fold.FoldUnitTest"
+# The window tests open real windows: SWING=1 only under a virtual display (test/swing.sh).
+if [ -n "$SWING" ]; then CLASSES="$CLASSES views.ViewsTest"; fi
 java -javaagent:$TOOLS/org.jacoco.agent-0.8.12-runtime.jar=destfile=out/jacoco.exec \
-  -Duser.timezone=America/New_York -cp "out/all:out/test:$CP:$JDATEPICKER" org.junit.runner.JUnitCore $CLASSES | tee out/junit.log | grep -E "^(OK|Tests run|[0-9]+\))"
+  ${TZ_JVM:+-Duser.timezone=$TZ_JVM} -cp "out/all:out/test:$CP:$JDATEPICKER" org.junit.runner.JUnitCore $CLASSES | tee out/junit.log | grep -E "^(OK|Tests run|[0-9]+\))"
 
 # Scope rule: every class under src/ EXCEPT the Swing views (package views, except GUIView,
 # TextBasedView, TextBasedViewImpl, which contain no Swing code) and the default-package Runner.

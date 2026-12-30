@@ -1,3 +1,4 @@
+-- plain-text password: the application cannot log in as this user
 call insert_new_user("pranjal", "pranjal1234");
 call insert_new_portfolio ("p1", 1, "2022-08-08");
 call insert_new_stock ("ibm", "ibm", "NASDAQ", "2002-09-09", "Active");

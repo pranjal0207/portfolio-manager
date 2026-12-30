@@ -48,8 +48,14 @@ public class StrategyFactoryTest {
     assertEquals(Strategy.DOLLAR_COST_AVERAGING, ok("dollar cost averaging", "", W).type());
   }
 
-  @Test public void blankEndDateMeansNoEndDate() throws Exception {
-    assertNull(ok(DCA, "", W).endDate());
+  @Test public void blankEndDateMeansUpToToday() throws Exception {
+    assertEquals(java.time.LocalDate.now().toString(),
+            new SimpleDateFormat("yyyy-MM-dd").format(ok(DCA, "", W).endDate()));
+  }
+
+  @Test public void aFrequencyBelowOneDayIsRejected() {
+    assertEquals(Field.FREQUENCY, failure(DCA, "100", "1", "2021-01-04", "", "0", W));
+    assertEquals(Field.FREQUENCY, failure(DCA, "100", "1", "2021-01-04", "", "-7", W));
   }
 
   @Test public void weightsWithinTwoHundredthsOfOneHundredAreAccepted() throws Exception {

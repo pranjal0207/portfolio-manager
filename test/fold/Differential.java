@@ -5,7 +5,7 @@ import java.time.LocalDate;
 import java.util.*;
 
 /**
- * Fold (tested oracle) versus AsBuiltModel (transliteration from reading the SQL; MySQL not run).
+ * Fold (tested oracle) versus AsBuiltModel (transliteration of the original SQL; no database involved).
  * Usage: java fold.Differential [seed] [cases]   Case i uses Random(seed + i); to replay one: java fold.Differential <caseSeed> 1
  */
 public final class Differential {

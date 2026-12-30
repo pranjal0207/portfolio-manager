@@ -1,43 +1,16 @@
 USE portfolio_manager;
 
 
-DROP PROCEDURE IF EXISTS check_if_user_exists;
-DELIMITER //
-CREATE PROCEDURE check_if_user_exists(
-    usernamein VARCHAR(20),
-    passwordin VARCHAR(256)
-)
-BEGIN
-	DECLARE count_t INT;
-    
-	SELECT count(*) into count_t
-    FROM user
-    WHERE username = usernamein AND passwordin = password;
-    
-    IF count_t = 0
-		THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid credentials';
-    END IF;
-END//
-DELIMITER ;
-
-
--- login user
+-- login user: returns the stored password hash, which the application verifies
 DROP PROCEDURE IF EXISTS login_user;
 DELIMITER //
 CREATE PROCEDURE login_user(
-    usernamein VARCHAR(20), 
-    passwordin VARCHAR(256)
+    usernamein VARCHAR(20)
 )
 BEGIN
-	DECLARE count_t INT;
-    
-    call check_if_user_exists(usernamein, passwordin);
-    
-	SELECT id
+	SELECT id, password
     FROM user
-    WHERE username = usernamein AND passwordin = password;
-    
-    
+    WHERE username = usernamein;
 END//
 DELIMITER ;
 
@@ -154,8 +127,8 @@ BEGIN
     DECLARE stock_ticker_in VARCHAR(20);
     DECLARE stock_name_in VARCHAR(200);
     DECLARE latest_trans_date DATE;
-    DECLARE quantity_in DOUBLE DEFAULT 0;
-    DECLARE average_price_in DOUBLE;
+    DECLARE quantity_in DECIMAL(24,10) DEFAULT 0;
+    DECLARE average_price_in DECIMAL(24,10);
     
     DECLARE cur CURSOR FOR 
 		SELECT DISTINCT(stock_ticker)
@@ -171,8 +144,8 @@ BEGIN
     CREATE TEMPORARY TABLE temp_table(
 		stock_ticker varchar(20),
         stock_name VARCHAR(200), 
-        total_quantity DOUBLE, 
-        avg_price DOUBLE, 
+        total_quantity DECIMAL(24,10), 
+        avg_price DECIMAL(24,10), 
         last_transaction_date DATE
     );
     
@@ -227,9 +200,9 @@ BEGIN
     
     DECLARE pid_in INT;
     DECLARE stock_ticker_in VARCHAR(20);
-    DECLARE quant DOUBLE;
-    DECLARE value DOUBLE;
-    DECLARE total_value DOUBLE DEFAULT 0;
+    DECLARE quant DECIMAL(24,10);
+    DECLARE value DECIMAL(18,6);
+    DECLARE total_value DECIMAL(30,10) DEFAULT 0;
     
     DECLARE cur CURSOR FOR 
 		SELECT DISTINCT(stock_ticker)
@@ -259,7 +232,10 @@ BEGIN
         SELECT quantity_stock_till_date(date_in, pid_in, stock_ticker_in) into quant;
         SELECT quantity_stock_price_date(date_in, stock_ticker_in) into value;
         
-        SET total_value = total_value + (quant * value);
+        -- a stock not held on the date needs no price; 0 * NULL would blank the whole total
+        IF quant <> 0 THEN
+			SET total_value = total_value + (quant * value);
+        END IF;
     
     END LOOP getTotalValue;
     
@@ -280,8 +256,8 @@ CREATE PROCEDURE get_portfolio_cost_basis(
 )
 BEGIN
 	DECLARE done INT DEFAULT 0;
-    DECLARE total DOUBLE DEFAULT 0;
-    DECLARE quant DOUBLE DEFAULT 0;
+    DECLARE total DECIMAL(30,10) DEFAULT 0;
+    DECLARE quant DECIMAL(30,10) DEFAULT 0;
     
     DECLARE pid_in INT;
     DECLARE stock_ticker_in VARCHAR(20);
@@ -332,7 +308,7 @@ CREATE PROCEDURE get_profile_details(
 	userid INT
 )
 BEGIN
-	SELECT nick_name, phone_number, password
+	SELECT nick_name, phone_number
     FROM user
     where id = userid;
 END //

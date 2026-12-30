@@ -41,6 +41,13 @@ final class FakeJdbc {
     return m;
   }
 
+  private static final String PW_HASH = utils.PasswordHasher.hash("pw");
+
+  /** A login_user row for a user whose password is "pw". */
+  static Map<String, Object> account(int id) {
+    return row("id", id, "password", PW_HASH);
+  }
+
   @SafeVarargs
   final FakeJdbc on(String proc, Map<String, Object>... rows) {
     List<Map<String, Object>> fixed = java.util.Arrays.asList(rows);
